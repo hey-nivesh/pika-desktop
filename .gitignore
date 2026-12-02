@@ -1,0 +1,15 @@
+node_modules/
+runs/
+__pycache__/
+.venv/
+recon/
+*.docx
+*.log
+.env
+.env.*
+*.mp4
+*.sqlite*
+*.db
+dist/
+build/
+assets/buddy.png

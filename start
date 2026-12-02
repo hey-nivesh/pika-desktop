@@ -1,0 +1,15 @@
+from pathlib import Path
+import subprocess
+import sys
+
+root = Path(__file__).resolve().parent
+job = subprocess.Popen(
+    [sys.executable, "-u", "background_agent.py", "worker"],
+    cwd=root, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+    stderr=subprocess.STDOUT, text=True, creationflags=subprocess.CREATE_NO_WINDOW,
+)
+with job.stdout as startup:
+    message = startup.readline()
+    if not message or message.startswith("Traceback"):
+        sys.exit(message + startup.read() or "Worker exited before reporting status.")
+    print(message.rstrip())

@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><script src="gsap.min.js"></script><style>
+*{box-sizing:border-box}body{margin:0;background:#102b34;color:#fff4da;font-family:Arial,sans-serif}
+#film{position:relative;width:1080px;height:1920px;overflow:hidden;background:radial-gradient(circle at 50% 37%,#27545a,#102b34 63%)}
+.orbit,.core{position:absolute;left:540px;top:704px;border-radius:100%}
+.orbit{width:540px;height:190px;margin:-95px -270px;border:5px solid #85c9be}
+.core{margin:-64px;background:#ffb364;width:128px;height:128px}
+article{position:absolute;inset:1000px 84px auto;visibility:hidden}
+h1{font-size:82px;line-height:1.02;margin:0 0 32px;letter-spacing:-3px}
+p{font-size:48px;line-height:1.18;margin:0;color:#d7ebe4}
+</style></head><body><main id="film" data-composition-id="main" data-width="1080" data-height="1920" data-start="0" data-duration="32">
+<div class="orbit"></div><div class="orbit"></div><div class="orbit"></div><div class="core"></div>
+<!--BEATS-->
+</main><script>
+const timeline=gsap.timeline({paused:true});
+document.querySelectorAll('.orbit').forEach((ring,i)=>timeline.fromTo(ring,{rotation:i*60},{rotation:i*60+180,duration:32,ease:'none'},0));
+document.querySelectorAll('article').forEach((beat,i)=>{
+ timeline.set(beat,{visibility:'visible'},8*i);
+ timeline.fromTo(beat,{y:28,opacity:0},{y:0,opacity:1,duration:.32},8*i);
+ timeline.set(beat,{visibility:'hidden'},8*(i+1));
+});
+window.__timelines=window.__timelines||{};window.__timelines.main=timeline;
+</script></body></html>
