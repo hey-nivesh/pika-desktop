@@ -13,6 +13,7 @@ import tkinter as tk
 
 import re
 from buddy_chat import answer, browser_window
+from pika_music import open_music
 from buddy_art import KEY, paint
 from agent import MODELS, ollama
 from buddy_events import BASE, ROOT, publish
@@ -75,9 +76,11 @@ class Buddy:
         self.hover.withdraw()
         self.hover.overrideredirect(True)
         self.hover.attributes("-topmost",True)
-        self.hover.configure(bg=INK)
+        self.music_pending=False
+        self.hover.configure(bg=INK,padx=4,pady=4,highlightthickness=1,highlightbackground="#725035")
         self.button(self.hover,"Ask me anything",lambda:self.open("Chat")).pack(side="left")
         self.button(self.hover,"Start video",self.start).pack(side="left")
+        self.button(self.hover,"♫  Music",self.music).pack(side="left",padx=(3,0))
         self.menu=tk.Menu(root,tearoff=False,bg=INK,fg=PAPER,activebackground=GOLD,activeforeground=INK)
         self.menu.add_command(label="Hide Pika",command=self.hide)
         self.menu.add_command(label="Activity",command=lambda:self.open("Activity"))
@@ -98,9 +101,37 @@ class Buddy:
 
     def button(self,parent,text,fn):
         accent=text in ("Ask","Approve","Start video")
-        return tk.Button(parent,text=text,command=fn,bg=GOLD if accent else PANEL,fg=INK if accent else PAPER,activebackground="#ffb66c",
-                         activeforeground=INK,relief="flat",bd=0,padx=8,pady=3,font=("Segoe UI",9),cursor="hand2")
+        base=GOLD if accent else PANEL
+        b=tk.Button(parent,text=text,command=fn,bg=base,fg=INK if accent else PAPER,
+                    activebackground="#ffc382",activeforeground=INK,relief="flat",bd=0,
+                    padx=10,pady=4,font=("Segoe UI Semibold",9),cursor="hand2")
+        def fade(target):
+            if getattr(b,"fade_job",None):
+                b.after_cancel(b.fade_job)
+            start=b.winfo_rgb(b.cget("bg"))
+            end=b.winfo_rgb(target)
+            def frame(step):
+                color="#"+"".join(f"{round((s+(e-s)*step/5)/257):02x}" for s,e in zip(start,end))
+                b.configure(bg=color)
+                b.fade_job=b.after(16,frame,step+1) if step<5 else None
+            frame(1)
+        b.bind("<Enter>",lambda _:fade("#ffb063" if accent else "#49392c"))
+        b.bind("<Leave>",lambda _:fade(base))
+        return b
 
+    def music(self):
+        if self.music_pending:
+            return
+        self.music_pending=True
+        self.hover.withdraw()
+        self.log("Opening Spotify in Brave…")
+        def launch():
+            try:
+                message=open_music()
+            except (OSError,subprocess.SubprocessError) as exc:
+                message=str(exc)
+            self.events.put(("music",message))
+        Thread(target=launch,daemon=True).start()
     def move(self,x,y):
         # Windows virtual desktop bounds also cover monitors to the left of the primary.
         import ctypes
@@ -178,7 +209,11 @@ class Buddy:
         if y<metric(77):
             y=self.root.winfo_y()+self.root.winfo_height()-3
         popup.geometry(f"+{x}+{y}")
-        popup.deiconify()
+        if not popup.winfo_ismapped():
+            popup.attributes("-alpha",.35)
+            popup.deiconify()
+            for delay,alpha in ((20,.58),(40,.78),(60,.93),(80,1.0)):
+                popup.after(delay,lambda opacity=alpha:popup.attributes("-alpha",opacity))
         self.hover_until=time.monotonic()+.45
 
     def animate(self):
@@ -252,13 +287,18 @@ class Buddy:
                     if value=="quit":
                         self.root.destroy()
                         return
-                    if value=="chat":
+                    if value=="music":
+                        self.music()
+                    elif value=="chat":
                         self.restore()
                         self.open("Chat")
                     elif self.hidden:
                         self.restore()
                     else:
                         self.hide()
+                elif kind=="music":
+                    self.music_pending=False
+                    self.log(value)
                 elif kind=="phase":
                     self.phase.set(value)
                 elif kind=="status":
@@ -269,7 +309,7 @@ class Buddy:
                     self.messages.append({"role":"assistant","content":value})
                     self.status.set("Your answer is ready in chat.")
                     if not self.hidden and self.panel and self.tab=="Chat":
-                        self.open("Chat")
+                        self.render_chat()
         except Empty:
             pass
         self.root.after(750,self.poll)
@@ -305,6 +345,7 @@ class Buddy:
         w.tag_configure("code",font=("Consolas",9),foreground="#ffbf81")
         if not self.messages:
             w.insert("end","What would you like to know?")
+        w.tag_configure("question",background="#30251c",lmargin1=9,lmargin2=9,rmargin=8,spacing1=4,spacing3=4)
         for message in self.messages:
             bot=message["role"]=="assistant"
             value=message["content"]
@@ -312,6 +353,7 @@ class Buddy:
             if bot:
                 w.window_create("end",window=self.button(w,"Copy",lambda v=value:self.copy_reply(v)))
             w.insert("end","\n")
+            start=w.index("end-1c")
             fenced=False
             for line in value.splitlines():
                 if line.startswith("```"):
@@ -330,6 +372,8 @@ class Buddy:
                         else:
                             w.insert("end",part)
                     w.insert("end","\n")
+            if not bot:
+                w.tag_add("question",start,"end-1c")
             w.insert("end","\n")
         w.configure(state="disabled")
         w.see("end")
@@ -351,9 +395,10 @@ class Buddy:
             ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd,attr,ctypes.byref(ctypes.c_int(val)),4)
         x=max(0,min(self.root.winfo_x(),self.root.winfo_screenwidth()-404))
         y=max(0,self.root.winfo_y()-400)
-        win.geometry(f"440x410+{x}+{y}")
+        win.geometry(f"460x430+{min(x,max(0,self.root.winfo_screenwidth()-460))}+{y}")
+        win.minsize(365,290)
         tabs=tk.Frame(win,bg=INK)
-        tabs.pack(fill="x",padx=8,pady=7)
+        tabs.pack(fill="x",padx=12,pady=10)
         for name in ["Chat","Activity"]+(["Approval"] if self.request else []):
             tab_button=self.button(tabs,name,lambda n=name:self.open(n))
             if name==tab:
@@ -369,10 +414,10 @@ class Buddy:
                 glow.create_rectangle(event.width*i/64,0,event.width*(i+1)/64+1,2,fill=color,outline="")
         glow.bind("<Configure>",shine)
         body=tk.Frame(win,bg="#1a1816")
-        body.pack(fill="both",expand=True,padx=8)
+        body.pack(fill="both",expand=True,padx=12)
         self.text=tk.Text(body,wrap="word",bg="#1a1816",fg=PAPER,font=("Segoe UI",10),
                           selectbackground="#81471f",selectforeground=PAPER,
-                          padx=14,pady=10,relief="flat",highlightthickness=0,height=5)
+                          padx=16,pady=14,spacing2=2,relief="flat",highlightthickness=0,height=5)
         scrollbar=tk.Canvas(body,width=5,bg=INK,highlightthickness=0)
         scrollbar.pack(side="right",fill="y")
         def scrollmark(first,last):
@@ -384,7 +429,7 @@ class Buddy:
         self.text.configure(yscrollcommand=scrollmark)
         self.text.pack(fill="both",expand=True)
         row=tk.Frame(win,bg=INK)
-        row.pack(fill="x",padx=8,pady=8)
+        row.pack(fill="x",padx=12,pady=12)
         if tab=="Approval" and self.request:
             req=self.request
             self.showtext(req["question"]+"\n\n"+req["detail"])
@@ -421,7 +466,8 @@ class Buddy:
         self.chatting=True
         self.phase.set("Thinking")
         self.messages.append({"role":"user","content":query})
-        self.open("Chat")
+        entry.delete(0,"end")
+        self.render_chat()
         self.status.set("Qwen is thinking…")
         history=self.messages[:-1]
         mode=self.source_mode.get()
@@ -458,6 +504,8 @@ if __name__=="__main__":
             window.mainloop()
         finally:
             tray.stop()
+
+
 
 
 

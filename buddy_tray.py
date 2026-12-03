@@ -22,7 +22,9 @@ def start_tray(events):
     tray=pystray.Icon("AgentBuddy",artwork(),"Pika",pystray.Menu(
         pystray.MenuItem("Show / hide Pika",action("toggle"),default=True),
         pystray.MenuItem("Ask me anything",action("chat")),
+        pystray.MenuItem("Music · Liked Songs",action("music")),
         pystray.MenuItem("Quit Pika",action("quit"))))
     tray.run_detached()
     return tray
+
 

@@ -59,3 +59,7 @@ The default run root is D:/agentic-video/runs on computers with a D: drive. Othe
 
 The repository contains the software. Install dependencies, models, and the dedicated Flow login separately on each PC.
 
+
+### Music
+
+Hover over Pika and click **♫ Music**, or select **Music · Liked Songs** in the tray. Pika opens https://open.spotify.com/collection/tracks in your regular Brave browser. If Spotify exposes the collection playback control, Pika requests playback. Otherwise use Play on that page. Spotify sign-in and playback remain in Brave.
