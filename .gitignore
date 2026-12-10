@@ -13,3 +13,8 @@ recon/
 dist/
 build/
 assets/buddy.png
+accounts.json
+auth_profiles/
+storageState*.json
+storage-state*.json
+output/

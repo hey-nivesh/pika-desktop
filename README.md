@@ -63,3 +63,17 @@ The repository contains the software. Install dependencies, models, and the dedi
 ### Music
 
 Hover over Pika and click **♫ Music**, or select **Music · Liked Songs** in the tray. Pika opens https://open.spotify.com/collection/tracks in your regular Brave browser. If Spotify exposes the collection playback control, Pika requests playback. Otherwise use Play on that page. Spotify sign-in and playback remain in Brave.
+
+## Instagram Reels and account pools
+
+Install the Python dependencies with `py -m pip install -r requirements-buddy.txt`. The video worker also needs Chrome, the project's Node dependencies, FFmpeg, FFprobe and a configured local Ollama model.
+
+For pooled generation, copy `accounts.example.json` to `accounts.json`. Give each entry a unique ID such as `acc1` and exactly one dedicated Chrome profile directory or Playwright storage-state file. Paths are relative to the project. For a profile directory, open Chrome with that directory as its user-data directory, sign in to Flow yourself, and close that browser before running the worker. Keep session material under the ignored `auth_profiles/` folder. Refresh expired sessions manually.
+
+Run `py start`. Research records a ranked audio feed, observed daily growth, available visual-format examples and retrieval time in `trends.json`. For comment analysis, optionally supply `PIKA_IG_TOKEN` and comma-separated `PIKA_IG_MEDIA_IDS` for media the token can read. Without a sample, the brief labels sentiment unavailable. Research uses online sources and local Ollama inference. Generation sends the approved prompts to Google Flow.
+
+Each pooled job lives under `output/<job_id>/`. Inspect `trend_analysis.json` for the hook and narrative, `script.json` for the character bible and beats, and `prompts/` for the exact per-clip JSON. The default pooled storyboard contains four eight-second portrait clips. Pika requests approval before each paid submission.
+
+`pipeline.jsonl` records credit observations, switches, downloads and the final path. A low balance or confirmed quota rejection moves the same clip to the next account. If all accounts are exhausted, replenish an account or append another account and run `py start --resume "output/<job_id>"`. Preserve existing account IDs and order. An ambiguous submission stays associated with its original project so restarting cannot silently spend twice.
+
+Completed clips appear in `clips/` with names such as `clip_003_acc2.mp4`. Once every checkpointed clip passes media validation, the worker assembles the numbered sequence with audio and captions into `final_reel.mp4`. Without an accounts file the existing single-profile workflow remains available.

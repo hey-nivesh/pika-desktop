@@ -3,8 +3,18 @@ import subprocess
 import sys
 
 root = Path(__file__).resolve().parent
+import argparse
+parser=argparse.ArgumentParser()
+parser.add_argument("--resume",type=Path)
+args=parser.parse_args()
+extra=[]
+if args.resume:
+    folder=args.resume.resolve(strict=True)
+    if not (folder/"pipeline_state.json").is_file():
+        parser.error("Expected an existing pooled job with pipeline_state.json")
+    extra=[str(folder)]
 job = subprocess.Popen(
-    [sys.executable, "-u", "background_agent.py", "worker"],
+    [sys.executable, "-u", "background_agent.py", "worker",*extra],
     cwd=root, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
     stderr=subprocess.STDOUT, text=True, creationflags=subprocess.CREATE_NO_WINDOW,
 )

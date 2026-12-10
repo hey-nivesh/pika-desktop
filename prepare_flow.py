@@ -1,11 +1,11 @@
 """Prepare real Flow prompts from retrieved research and the local writer."""
 import argparse
-import json
 from pathlib import Path
 import uuid
 
 from buddy_paths import BASE
-from agent import research, write_story
+from agent import research
+from reels import Trend, plan_reel, structured, write
 
 
 def prepare(topic):
@@ -16,23 +16,15 @@ def prepare(topic):
     prompts.mkdir()
     print(run, flush=True)
     facts = research(topic, run)
-    beats, model = write_story(topic, facts, run)
-    previous = "Open on the subject in its natural setting."
-    for index, beat in enumerate(beats, 1):
-        ending = f"Hold on the central subject after showing {beat['title']}."
-        prompt = {
-            "task": "Generate exactly one eight-second vertical video clip.",
-            "shot_id": index, "duration_seconds": 8, "aspect_ratio": "9:16",
-            "topic": topic, "scene": beat["title"], "action": beat["caption"],
-            "style_ref": "Stylized scientific macro animation with soft rim lighting.",
-            "palette": ["#102B34", "#F5BA53", "#97D6BB"],
-            "camera": "Slow push toward the centered subject.",
-            "continuity_from_previous": previous, "ends_with": ending,
-            "negative": ["on-screen text", "logos", "watermarks"]
-        }
-        (prompts / f"{index}.json").write_text(json.dumps(prompt, indent=2), encoding="utf8")
-        previous = ending
-    (run / "script.json").write_text(json.dumps({"topic": topic, "model": model, "beats": beats}, indent=2), encoding="utf8")
+    brief, model = structured(
+        Trend,
+        "Write a visual narrative for the requested topic using the source notes. "
+        "Use candidate 1 for this user-selected topic. Distinguish creative choices "
+        "from observations. Treat comment sentiment as unavailable.",
+        {"topic": topic, "source_notes": facts},
+    )
+    write(run, "trend_analysis.json", {**brief.model_dump(), "requested_topic": topic, "model": model})
+    plan_reel(run, 4)
 
 
 if __name__ == "__main__":

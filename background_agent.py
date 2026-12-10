@@ -15,43 +15,11 @@ from research import fetch, research
 from buddy_paths import BASE
 
 
-def discover(run):
-    feed = fetch("https://hn.algolia.com/api/v1/search", {"tags":"front_page", "hitsPerPage":60})
-    hits = sorted(feed["hits"], key=lambda h: h.get("points") or 0, reverse=True)
-    topics = {
-        "neural net": "neural networks", "solar": "solar cells", "battery": "battery storage",
-        "telescope": "space telescope", "robot": "robotics", "quantum": "quantum computing",
-        "volcano": "volcanology", "fusion": "nuclear fusion", "superconduct": "superconductivity",
-        "webassembly": "WebAssembly", "semiconductor": "semiconductors", "compiler": "compiler optimization",
-        "deepcrossattention": "attention mechanisms", "ocean": "ocean circulation",
-    }
-    candidates = []
-    for hit in hits:
-        for keyword, topic in topics.items():
-            if keyword in hit["title"].lower():
-                candidates.append(dict(topic=topic,title=hit["title"],points=hit.get("points"),
-                                       thread="https://news.ycombinator.com/item?id="+hit["objectID"],url=hit.get("url")))
-                break
-    report = {"retrieved":datetime.now(timezone.utc).isoformat(),"feed":"Hacker News front page","candidates":candidates}
-    (run/"trends.json").write_text(json.dumps(report,indent=2),encoding="utf8")
-    attempted=set()
-    for entry in candidates:
-        topic=entry["topic"]
-        if topic in attempted:
-            continue
-        attempted.add(topic)
-        try:
-            facts=research(topic,run)
-        except ValueError:
-            continue
-        (run/"topic.json").write_text(json.dumps(entry,indent=2),encoding="utf8")
-        (run/"sources.txt").write_text(facts,encoding="utf8")
-        print("Researched:",topic,flush=True)
-        return
-    raise RuntimeError("No supported trending topic met the evidence threshold")
-
+from reels import discover_reels as discover, plan_reel
 
 def plan(run, count):
+    if (run/"trend_analysis.json").exists():
+        return plan_reel(run,count)
     if not 1 <= count <= 4:
         raise ValueError("Expected 1–4 clips")
     topic=json.loads((run/"topic.json").read_text(encoding="utf8"))["topic"]
@@ -93,7 +61,10 @@ def worker(run=None):
                 pass
             print(message, flush=True)
             return
-        run = run or BASE / uuid4().hex
+        pooled = (ROOT/"accounts.json").exists()
+        if run is not None and (run/"pipeline_state.json").exists() and not pooled:
+            raise ValueError("Restore accounts.json to resume this pooled job")
+        run = run or ((ROOT/"output" if pooled else BASE) / uuid4().hex)
         run.mkdir(parents=True, exist_ok=True)
         pending = owner.with_suffix(".tmp")
         pending.write_text(json.dumps({"pid":os.getpid(),"run":str(run)}),encoding="utf8")
@@ -103,9 +74,6 @@ def worker(run=None):
             os.dup2(log.fileno(), sys.stdout.fileno())
             os.dup2(log.fileno(), sys.stderr.fileno())
         from buddy_events import event
-        event(run, "Researching trending topics and checking sources.")
-        discover(run)
-        event(run, "Research complete. Checking the Flow workspace.")
         try:
             ollama("tags")
         except OSError:
@@ -117,7 +85,12 @@ def worker(run=None):
                     break
                 except OSError:
                     time.sleep(1)
-        subprocess.run(["node","background-flow.mjs",str(run)],cwd=ROOT,check=True, stdin=subprocess.DEVNULL, stdout=sys.stdout, stderr=sys.stderr,
+        event(run, "Researching trending topics and checking sources.")
+        if not (run/"trend_analysis.json").exists() and not (run/"script.json").exists():
+            discover(run)
+        event(run, "Research complete. Checking the Flow workspace.")
+        runner="pool-flow.mjs" if pooled else "background-flow.mjs"
+        subprocess.run(["node",runner,str(run)],cwd=ROOT,check=True, stdin=subprocess.DEVNULL, stdout=sys.stdout, stderr=sys.stderr,
                        env={**os.environ,"AGENT_PYTHON":sys.executable})
 
 
@@ -136,6 +109,18 @@ if __name__=="__main__":
                 if details["pid"] == os.getpid():
                     event(Path(details["run"]), f"Run stopped: {exc}")
             raise
+    elif command=="verify-normalized":
+        from reel_media import normalized
+        normalized(path)
+    elif command=="validate-plan":
+        from reel_media import validate_plan
+        validate_plan(path)
+    elif command=="ingest":
+        from reel_media import ingest
+        ingest(path,Path(args[0]))
+    elif command=="merge-job":
+        from reel_media import merge_job
+        merge_job(path)
     elif command=="plan":
         plan(path,int(args[0]))
     elif command=="verify":
@@ -145,8 +130,3 @@ if __name__=="__main__":
         render_remaining(path,int(args[0]),int(args[1]))
     elif command=="assemble":
         assemble(path,int(args[0]))
-
-
-
-
-

@@ -30,7 +30,7 @@ def verify(path, seconds):
     return streams
 
 
-def assemble(run, count=None):
+def assemble(run, count=None, sources=None):
     output = run / "agent-output"
     clips = output / "video-output"
     if count is None:
@@ -43,7 +43,7 @@ def assemble(run, count=None):
     with tempfile.TemporaryDirectory(dir=final) as staging:
         stage = Path(staging)
         for i in range(1, count + 1):
-            source = clips / f"{i}.mp4"
+            source = sources[i-1] if sources is not None else clips / f"{i}.mp4"
             streams = verify(source, 8)
             cmd = ["ffmpeg", "-nostdin", "-loglevel", "error", "-i", str(source)]
             audio = "0:a:0"
@@ -265,8 +265,3 @@ if __name__ == "__main__":
             generate(args.run)
         else:
             assemble(args.run)
-
-
-
-
-

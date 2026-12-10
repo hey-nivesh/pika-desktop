@@ -1,0 +1,6 @@
+{
+  "accounts": [
+    {"id":"acc1","profileDir":"auth_profiles/account_1"},
+    {"id":"acc2","storageState":"auth_profiles/account_2.json"}
+  ]
+}
